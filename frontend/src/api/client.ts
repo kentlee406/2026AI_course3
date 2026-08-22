@@ -139,7 +139,7 @@ async function request<T>(path: string, opts: RequestInit = {}): Promise<T> {
     message?: string
     error?: { code?: string; message?: string }
   }
-  let body: Envelope | null
+  let body: Envelope | null = null
   try {
     body = (await res.json()) as Envelope
   } catch {
