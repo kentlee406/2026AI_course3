@@ -21,10 +21,12 @@ async function handleSubmit() {
   submitting.value = true
   try {
     await auth.register(email.value, password.value, name.value)
-    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : '/'
-    void router.push(redirect)
+    const redirect =
+      typeof route.query.redirect === 'string' ? route.query.redirect : '/'
+    await router.push(redirect)
   } catch (err) {
-    errorMessage.value = err instanceof ApiError ? err.message : '註冊失敗，請稍後再試'
+    errorMessage.value =
+      err instanceof ApiError ? err.message : '註冊失敗，請稍後再試'
   } finally {
     submitting.value = false
   }
@@ -37,7 +39,9 @@ async function handleSubmit() {
       <h1 class="mb-6 text-2xl font-bold">註冊新帳號</h1>
       <form class="space-y-4" @submit.prevent="handleSubmit">
         <div>
-          <label class="mb-1 block text-sm font-medium text-gray-600" for="register-name"
+          <label
+            class="mb-1 block text-sm font-medium text-gray-600"
+            for="register-name"
             >姓名</label
           >
           <input
@@ -52,7 +56,9 @@ async function handleSubmit() {
           />
         </div>
         <div>
-          <label class="mb-1 block text-sm font-medium text-gray-600" for="register-email"
+          <label
+            class="mb-1 block text-sm font-medium text-gray-600"
+            for="register-email"
             >Email</label
           >
           <input
@@ -67,7 +73,9 @@ async function handleSubmit() {
           />
         </div>
         <div>
-          <label class="mb-1 block text-sm font-medium text-gray-600" for="register-password"
+          <label
+            class="mb-1 block text-sm font-medium text-gray-600"
+            for="register-password"
             >密碼</label
           >
           <input
@@ -81,7 +89,11 @@ async function handleSubmit() {
             class="w-full rounded-lg border border-gray-300 px-3 py-2 transition outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100"
           />
         </div>
-        <p v-if="errorMessage" data-testid="register-error" class="text-sm text-red-600">
+        <p
+          v-if="errorMessage"
+          data-testid="register-error"
+          class="text-sm text-red-600"
+        >
           {{ errorMessage }}
         </p>
         <button

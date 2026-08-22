@@ -3,7 +3,7 @@
   "info": {
     "title": "花漾商店 API",
     "version": "1.0.0",
-    "description": "前後端分離電商測試教學範例的後端 API。契約詳見專案根目錄 AGENTS.md。"
+    "description": "前後端分離電商服務的後端 API，作為「AI 測試實戰」課程的基礎案例。\n\n## 回應格式\n\n- 成功：`{ \"data\": <payload>, \"message\": <string, 可省略> }`\n- 失敗：`{ \"error\": { \"code\": <UPPER_SNAKE_CASE>, \"message\": <string> } }`\n\n## 金額規則\n\n所有金額為整數 TWD。`subtotal = Σ(price × quantity)`。\n\n1. 低消門檻：`subtotal >= minSpend` 才可折抵（含等於）。\n2. `discount = min(floor(subtotal × percentOff / 100), maxDiscount)`\n   —— 先算百分比、無條件捨去、再套折抵上限。\n3. `total = subtotal - discount`，必為正整數（綠界 TotalAmount 只收整數）。\n\n試算與建立訂單共用同一個 `calculateOrderAmount()` 純函式，伺服器端重算金額，\n不信任前端傳入的價格。"
   },
   "servers": [
     {
@@ -11,74 +11,65 @@
       "description": "本機開發"
     }
   ],
+  "tags": [
+    {
+      "name": "Health",
+      "description": "健康檢查"
+    },
+    {
+      "name": "Auth",
+      "description": "註冊與登入"
+    },
+    {
+      "name": "Products",
+      "description": "商品"
+    },
+    {
+      "name": "Coupons",
+      "description": "優惠券"
+    },
+    {
+      "name": "Orders",
+      "description": "訂單與付款"
+    },
+    {
+      "name": "ECPay",
+      "description": "綠界金流回呼（非前端呼叫）"
+    }
+  ],
   "components": {
     "securitySchemes": {
       "bearerAuth": {
         "type": "http",
         "scheme": "bearer",
-        "bearerFormat": "JWT"
+        "bearerFormat": "JWT",
+        "description": "登入或註冊取得的 JWT，放在 `Authorization: Bearer <token>`"
       }
     },
     "schemas": {
-      "HealthResponse": {
+      "ErrorResponse": {
         "type": "object",
         "properties": {
-          "data": {
-            "$ref": "#/components/schemas/HealthResult"
-          },
-          "message": {
-            "type": "string",
-            "example": "操作成功"
+          "error": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "example": "VALIDATION_ERROR"
+              },
+              "message": {
+                "type": "string",
+                "example": "欄位格式不正確"
+              }
+            },
+            "required": [
+              "code",
+              "message"
+            ]
           }
         },
         "required": [
-          "data"
-        ]
-      },
-      "HealthResult": {
-        "type": "object",
-        "properties": {
-          "status": {
-            "type": "string",
-            "enum": [
-              "ok"
-            ],
-            "example": "ok"
-          }
-        },
-        "required": [
-          "status"
-        ]
-      },
-      "RegisterResponse": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/AuthResult"
-          },
-          "message": {
-            "type": "string",
-            "example": "操作成功"
-          }
-        },
-        "required": [
-          "data"
-        ]
-      },
-      "AuthResult": {
-        "type": "object",
-        "properties": {
-          "token": {
-            "type": "string",
-            "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
-          },
-          "user": {
-            "$ref": "#/components/schemas/User"
-          }
-        },
-        "required": [
-          "token",
-          "user"
+          "error"
         ]
       },
       "User": {
@@ -104,29 +95,20 @@
           "name"
         ]
       },
-      "GenericError": {
+      "AuthResult": {
         "type": "object",
         "properties": {
-          "error": {
-            "type": "object",
-            "properties": {
-              "code": {
-                "type": "string",
-                "example": "VALIDATION_ERROR"
-              },
-              "message": {
-                "type": "string",
-                "example": "請求格式不正確"
-              }
-            },
-            "required": [
-              "code",
-              "message"
-            ]
+          "token": {
+            "type": "string",
+            "example": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+          },
+          "user": {
+            "$ref": "#/components/schemas/User"
           }
         },
         "required": [
-          "error"
+          "token",
+          "user"
         ]
       },
       "RegisterRequest": {
@@ -134,8 +116,8 @@
         "properties": {
           "email": {
             "type": "string",
-            "format": "email",
-            "example": "admin@example.com"
+            "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$",
+            "example": "user@example.com"
           },
           "password": {
             "type": "string",
@@ -145,7 +127,7 @@
           "name": {
             "type": "string",
             "minLength": 1,
-            "example": "管理員"
+            "example": "測試會員"
           }
         },
         "required": [
@@ -154,28 +136,12 @@
           "name"
         ]
       },
-      "LoginResponse": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/AuthResult"
-          },
-          "message": {
-            "type": "string",
-            "example": "操作成功"
-          }
-        },
-        "required": [
-          "data"
-        ]
-      },
       "LoginRequest": {
         "type": "object",
         "properties": {
           "email": {
             "type": "string",
-            "format": "email",
-            "example": "admin@example.com"
+            "example": "user@example.com"
           },
           "password": {
             "type": "string",
@@ -185,24 +151,6 @@
         "required": [
           "email",
           "password"
-        ]
-      },
-      "ProductListResponse": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Product"
-            }
-          },
-          "message": {
-            "type": "string",
-            "example": "操作成功"
-          }
-        },
-        "required": [
-          "data"
         ]
       },
       "Product": {
@@ -222,7 +170,8 @@
           },
           "price": {
             "type": "integer",
-            "example": 980
+            "example": 980,
+            "description": "單價（整數 TWD）"
           },
           "stock": {
             "type": "integer",
@@ -242,22 +191,105 @@
           "createdAt"
         ]
       },
-      "CouponPreviewResponse": {
+      "CartItem": {
         "type": "object",
         "properties": {
-          "data": {
-            "$ref": "#/components/schemas/CouponPreviewResult"
+          "productId": {
+            "type": "number",
+            "example": 1
           },
-          "message": {
-            "type": "string",
-            "example": "操作成功"
+          "quantity": {
+            "type": "number",
+            "minimum": 0,
+            "exclusiveMinimum": true,
+            "example": 2
           }
         },
         "required": [
-          "data"
+          "productId",
+          "quantity"
         ]
       },
-      "CouponPreviewResult": {
+      "CouponRule": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "WELCOME10"
+          },
+          "percentOff": {
+            "type": "integer",
+            "example": 10,
+            "description": "折扣百分比"
+          },
+          "maxDiscount": {
+            "type": "integer",
+            "example": 300,
+            "description": "折抵上限"
+          },
+          "minSpend": {
+            "type": "integer",
+            "example": 1000,
+            "description": "低消門檻（含等於）"
+          }
+        },
+        "required": [
+          "code",
+          "percentOff",
+          "maxDiscount",
+          "minSpend"
+        ]
+      },
+      "Coupon": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "code": {
+            "type": "string",
+            "example": "WELCOME10"
+          },
+          "percentOff": {
+            "type": "integer",
+            "example": 10
+          },
+          "maxDiscount": {
+            "type": "integer",
+            "example": 300
+          },
+          "minSpend": {
+            "type": "integer",
+            "example": 1000
+          },
+          "usageLimit": {
+            "type": "integer",
+            "nullable": true,
+            "example": null,
+            "description": "null 代表不限次數"
+          },
+          "usedCount": {
+            "type": "integer",
+            "example": 0
+          },
+          "isActive": {
+            "type": "boolean",
+            "example": true
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "percentOff",
+          "maxDiscount",
+          "minSpend",
+          "usageLimit",
+          "usedCount",
+          "isActive"
+        ]
+      },
+      "PreviewResult": {
         "type": "object",
         "properties": {
           "subtotal": {
@@ -273,7 +305,15 @@
             "example": 1764
           },
           "coupon": {
-            "$ref": "#/components/schemas/CouponInfo"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CouponRule"
+              },
+              {
+                "nullable": true,
+                "description": "未帶券時為 null"
+              }
+            ]
           }
         },
         "required": [
@@ -281,24 +321,6 @@
           "discount",
           "total",
           "coupon"
-        ]
-      },
-      "CouponInfo": {
-        "type": "object",
-        "nullable": true,
-        "properties": {
-          "code": {
-            "type": "string",
-            "example": "WELCOME10"
-          },
-          "percentOff": {
-            "type": "integer",
-            "example": 10
-          }
-        },
-        "required": [
-          "code",
-          "percentOff"
         ]
       },
       "CouponPreviewRequest": {
@@ -320,111 +342,88 @@
           "items"
         ]
       },
-      "CartItem": {
+      "CreateCouponRequest": {
         "type": "object",
         "properties": {
-          "productId": {
-            "type": "integer",
-            "example": 1
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "^[A-Z0-9_-]+$",
+            "example": "SUMMER20"
           },
-          "quantity": {
+          "percentOff": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "example": 20
+          },
+          "maxDiscount": {
             "type": "integer",
             "minimum": 0,
-            "exclusiveMinimum": true,
-            "example": 2
+            "example": 500,
+            "description": "折抵上限"
+          },
+          "minSpend": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 2000,
+            "description": "低消門檻（含等於）"
+          },
+          "usageLimit": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 1,
+            "example": 100,
+            "description": "省略或 null 代表不限次數"
+          },
+          "isActive": {
+            "type": "boolean",
+            "example": true,
+            "description": "預設 true"
           }
         },
         "required": [
-          "productId",
-          "quantity"
+          "code",
+          "percentOff",
+          "maxDiscount",
+          "minSpend"
         ]
       },
-      "CreateOrderResponse": {
+      "UpdateCouponRequest": {
         "type": "object",
         "properties": {
-          "data": {
-            "$ref": "#/components/schemas/Order"
+          "percentOff": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "example": 20
           },
-          "message": {
-            "type": "string",
-            "example": "操作成功"
+          "maxDiscount": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 500,
+            "description": "折抵上限"
+          },
+          "minSpend": {
+            "type": "integer",
+            "minimum": 0,
+            "example": 2000,
+            "description": "低消門檻（含等於）"
+          },
+          "usageLimit": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 1,
+            "example": 100,
+            "description": "省略或 null 代表不限次數"
+          },
+          "isActive": {
+            "type": "boolean",
+            "example": true,
+            "description": "預設 true"
           }
-        },
-        "required": [
-          "data"
-        ]
-      },
-      "Order": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "integer",
-            "example": 1
-          },
-          "userId": {
-            "type": "integer",
-            "example": 1
-          },
-          "couponId": {
-            "type": "integer",
-            "nullable": true,
-            "example": null
-          },
-          "subtotal": {
-            "type": "integer",
-            "example": 1960
-          },
-          "discount": {
-            "type": "integer",
-            "example": 196
-          },
-          "total": {
-            "type": "integer",
-            "example": 1764
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "pending",
-              "paid",
-              "failed"
-            ],
-            "example": "pending"
-          },
-          "merchantTradeNo": {
-            "type": "string",
-            "nullable": true,
-            "example": null
-          },
-          "createdAt": {
-            "type": "string",
-            "example": "2026-01-01 00:00:00"
-          },
-          "paidAt": {
-            "type": "string",
-            "nullable": true,
-            "example": null
-          },
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/OrderItem"
-            }
-          }
-        },
-        "required": [
-          "id",
-          "userId",
-          "couponId",
-          "subtotal",
-          "discount",
-          "total",
-          "status",
-          "merchantTradeNo",
-          "createdAt",
-          "paidAt",
-          "items"
-        ]
+        }
       },
       "OrderItem": {
         "type": "object",
@@ -453,6 +452,79 @@
           "unitPrice"
         ]
       },
+      "Order": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "example": 1
+          },
+          "userId": {
+            "type": "integer",
+            "example": 1
+          },
+          "couponId": {
+            "type": "integer",
+            "nullable": true,
+            "example": 1
+          },
+          "subtotal": {
+            "type": "integer",
+            "example": 1960
+          },
+          "discount": {
+            "type": "integer",
+            "example": 196
+          },
+          "total": {
+            "type": "integer",
+            "example": 1764
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "paid",
+              "failed"
+            ],
+            "example": "pending"
+          },
+          "merchantTradeNo": {
+            "type": "string",
+            "nullable": true,
+            "example": "ORD20260807120000A1B",
+            "description": "每次 checkout 重新產生"
+          },
+          "createdAt": {
+            "type": "string",
+            "example": "2026-08-07 12:00:00"
+          },
+          "paidAt": {
+            "type": "string",
+            "nullable": true,
+            "example": null
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderItem"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "userId",
+          "couponId",
+          "subtotal",
+          "discount",
+          "total",
+          "status",
+          "merchantTradeNo",
+          "createdAt",
+          "paidAt",
+          "items"
+        ]
+      },
       "CreateOrderRequest": {
         "type": "object",
         "properties": {
@@ -472,62 +544,30 @@
           "items"
         ]
       },
-      "GetOrderResponse": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/Order"
-          },
-          "message": {
-            "type": "string",
-            "example": "操作成功"
-          }
-        },
-        "required": [
-          "data"
-        ]
-      },
-      "CheckoutResponse": {
-        "type": "object",
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/CheckoutResult"
-          },
-          "message": {
-            "type": "string",
-            "example": "操作成功"
-          }
-        },
-        "required": [
-          "data"
-        ]
-      },
       "CheckoutResult": {
         "type": "object",
         "properties": {
           "html": {
             "type": "string",
-            "example": "<form id=\"ecpay-form\" ...>...</form>"
+            "description": "綠界自動送出的付款表單 HTML，前端直接寫入 document 即可跳轉"
           }
         },
         "required": [
           "html"
         ]
       },
-      "CheckPaymentResponse": {
+      "EcpayCallbackForm": {
         "type": "object",
-        "properties": {
-          "data": {
-            "$ref": "#/components/schemas/Order"
-          },
-          "message": {
-            "type": "string",
-            "example": "操作成功"
-          }
+        "additionalProperties": {
+          "type": "string"
         },
-        "required": [
-          "data"
-        ]
+        "example": {
+          "MerchantID": "3002607",
+          "MerchantTradeNo": "ORD20260807120000A1B",
+          "RtnCode": "1",
+          "TradeAmt": "1764",
+          "CheckMacValue": "A1B2C3..."
+        }
       }
     },
     "parameters": {}
@@ -538,14 +578,34 @@
         "tags": [
           "Health"
         ],
-        "summary": "健康檢查（CI wait-on 用）",
+        "summary": "健康檢查",
+        "description": "CI 以 wait-on 輪詢此端點，確認後端已就緒。",
         "responses": {
           "200": {
             "description": "服務正常",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HealthResponse"
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "ok"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "status"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
                 }
               }
             }
@@ -558,8 +618,9 @@
         "tags": [
           "Auth"
         ],
-        "summary": "註冊新會員",
+        "summary": "註冊會員",
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -574,27 +635,40 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/RegisterResponse"
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AuthResult"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "操作成功"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "message"
+                  ]
                 }
               }
             }
           },
           "400": {
-            "description": "欄位驗證失敗（VALIDATION_ERROR）",
+            "description": "`VALIDATION_ERROR` —— Email 格式不正確／密碼長度至少 8 碼／姓名為必填",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GenericError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
           },
           "409": {
-            "description": "Email 已被註冊（EMAIL_TAKEN）",
+            "description": "`EMAIL_TAKEN` —— 此 Email 已被註冊",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GenericError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -607,8 +681,10 @@
         "tags": [
           "Auth"
         ],
-        "summary": "會員登入",
+        "summary": "登入",
+        "description": "缺欄位、帳號不存在、密碼錯誤一律回 401，不洩漏帳號是否存在。",
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -623,17 +699,30 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LoginResponse"
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/AuthResult"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "操作成功"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "message"
+                  ]
                 }
               }
             }
           },
           "401": {
-            "description": "帳號或密碼錯誤（INVALID_CREDENTIALS）",
+            "description": "`INVALID_CREDENTIALS` —— 帳號或密碼錯誤",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GenericError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -646,14 +735,330 @@
         "tags": [
           "Products"
         ],
-        "summary": "取得商品列表",
+        "summary": "商品列表",
         "responses": {
           "200": {
             "description": "商品列表",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ProductListResponse"
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Product"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/coupons": {
+      "get": {
+        "tags": [
+          "Coupons"
+        ],
+        "summary": "優惠券列表",
+        "description": "預設只列出啟用中的優惠券。帶 `includeInactive=true` 可一併列出已停用的券（需管理者）。",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ],
+              "description": "一併列出已停用的優惠券，**需要管理者權限**",
+              "example": "true"
+            },
+            "required": false,
+            "description": "一併列出已停用的優惠券，**需要管理者權限**",
+            "name": "includeInactive",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "優惠券列表",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Coupon"
+                      }
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`UNAUTHORIZED` —— 帶 `includeInactive=true` 但未登入",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`FORBIDDEN` —— 帶 `includeInactive=true` 但非管理者",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Coupons"
+        ],
+        "summary": "建立優惠券（管理者）",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCouponRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "建立成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Coupon"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "操作成功"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDATION_ERROR`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`UNAUTHORIZED`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`FORBIDDEN` —— 需要管理者權限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`COUPON_CODE_TAKEN` —— 此優惠券代碼已存在",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/coupons/{code}": {
+      "get": {
+        "tags": [
+          "Coupons"
+        ],
+        "summary": "單張優惠券詳情",
+        "description": "已停用的券視同不存在，回 404。",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "WELCOME10"
+            },
+            "required": true,
+            "name": "code",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "優惠券詳情",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Coupon"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`COUPON_NOT_FOUND` —— 優惠券不存在或已停用",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/coupons/{id}": {
+      "patch": {
+        "tags": [
+          "Coupons"
+        ],
+        "summary": "更新優惠券（管理者）",
+        "description": "`code` 與 `usedCount` 不可修改。停用請把 `isActive` 設為 `false`；不提供硬刪除，因為 `orders.coupon_id` 會參照優惠券，刪除會讓歷史訂單失去券資訊。",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "example": "1"
+            },
+            "required": true,
+            "name": "id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCouponRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "更新成功",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Coupon"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "操作成功"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "message"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`VALIDATION_ERROR`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`UNAUTHORIZED`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`FORBIDDEN` —— 需要管理者權限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`COUPON_NOT_FOUND`",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -666,8 +1071,10 @@
         "tags": [
           "Coupons"
         ],
-        "summary": "優惠券金額試算（與建立訂單共用同一計算邏輯）",
+        "summary": "優惠券試算",
+        "description": "伺服器端重算金額，不信任前端傳入的價格。與建立訂單共用同一個 `calculateOrderAmount()` 純函式。",
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -682,27 +1089,45 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CouponPreviewResponse"
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/PreviewResult"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
                 }
               }
             }
           },
           "400": {
-            "description": "items 格式不正確，或未達優惠券最低消費金額（COUPON_MIN_SPEND_NOT_MET）",
+            "description": "`VALIDATION_ERROR` —— items 格式問題；`COUPON_MIN_SPEND_NOT_MET` —— 未達低消門檻",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GenericError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
           },
           "404": {
-            "description": "商品或優惠券不存在（PRODUCT_NOT_FOUND / COUPON_NOT_FOUND）",
+            "description": "`PRODUCT_NOT_FOUND` —— 商品不存在；`COUPON_NOT_FOUND` —— 優惠券不存在或已停用",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GenericError"
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`COUPON_USAGE_LIMIT_REACHED` —— 此優惠券已達使用次數上限",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -715,13 +1140,15 @@
         "tags": [
           "Orders"
         ],
-        "summary": "建立訂單（扣庫存＋建 pending 通知，需登入）",
+        "summary": "建立訂單",
+        "description": "單一 transaction 內扣庫存、扣優惠券額度、建立訂單與 pending 通知；任一步失敗全部 rollback。",
         "security": [
           {
             "bearerAuth": []
           }
         ],
         "requestBody": {
+          "required": true,
           "content": {
             "application/json": {
               "schema": {
@@ -736,47 +1163,60 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CreateOrderResponse"
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Order"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "操作成功"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "message"
+                  ]
                 }
               }
             }
           },
           "400": {
-            "description": "items 格式不正確",
+            "description": "`VALIDATION_ERROR`／`COUPON_MIN_SPEND_NOT_MET`",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GenericError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
           },
           "401": {
-            "description": "未登入（UNAUTHORIZED）",
+            "description": "`UNAUTHORIZED` —— 請先登入",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GenericError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
           },
           "404": {
-            "description": "商品或優惠券不存在",
+            "description": "`PRODUCT_NOT_FOUND`／`COUPON_NOT_FOUND`",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GenericError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
           },
           "409": {
-            "description": "庫存不足（INSUFFICIENT_STOCK）",
+            "description": "`INSUFFICIENT_STOCK` —— 商品庫存不足；`COUPON_USAGE_LIMIT_REACHED` —— 券已達使用上限",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GenericError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -789,7 +1229,8 @@
         "tags": [
           "Orders"
         ],
-        "summary": "取得訂單詳情（僅本人，需登入）",
+        "summary": "訂單詳情",
+        "description": "僅能查詢本人訂單；非本人一律回 404，避免洩漏其他人的訂單是否存在。",
         "security": [
           {
             "bearerAuth": []
@@ -812,27 +1253,35 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GetOrderResponse"
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Order"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
                 }
               }
             }
           },
           "401": {
-            "description": "未登入（UNAUTHORIZED）",
+            "description": "`UNAUTHORIZED`",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GenericError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
           },
           "404": {
-            "description": "訂單不存在（ORDER_NOT_FOUND）",
+            "description": "`ORDER_NOT_FOUND` —— 訂單不存在",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GenericError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -845,7 +1294,8 @@
         "tags": [
           "Orders"
         ],
-        "summary": "產生綠界付款表單 HTML（每次重新產生 merchant_trade_no，需登入）",
+        "summary": "建立綠界付款表單",
+        "description": "每次呼叫都會重新產生 `merchantTradeNo`（綠界不接受重複編號）。付款方式全開（`ChoosePayment: ALL`）。",
         "security": [
           {
             "bearerAuth": []
@@ -868,37 +1318,45 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CheckoutResponse"
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/CheckoutResult"
+                    }
+                  },
+                  "required": [
+                    "data"
+                  ]
                 }
               }
             }
           },
           "401": {
-            "description": "未登入（UNAUTHORIZED）",
+            "description": "`UNAUTHORIZED`",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GenericError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
           },
           "404": {
-            "description": "訂單不存在",
+            "description": "`ORDER_NOT_FOUND`",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GenericError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
           },
           "409": {
-            "description": "訂單狀態不可付款（ORDER_NOT_PAYABLE）",
+            "description": "`ORDER_NOT_PAYABLE` —— 訂單狀態不可付款",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GenericError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -911,7 +1369,8 @@
         "tags": [
           "Orders"
         ],
-        "summary": "向綠界 QueryTradeInfo 查詢付款狀態（付款狀態唯一來源，需登入）",
+        "summary": "查詢綠界付款狀態",
+        "description": "付款狀態的唯一來源是綠界 QueryTradeInfo。`TradeStatus === \"1\"` 時更新為 paid 並建立通知。",
         "security": [
           {
             "bearerAuth": []
@@ -930,41 +1389,64 @@
         ],
         "responses": {
           "200": {
-            "description": "目前訂單狀態（可能仍為 pending）",
+            "description": "最新訂單狀態",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/CheckPaymentResponse"
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Order"
+                    },
+                    "message": {
+                      "type": "string",
+                      "example": "操作成功"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "message"
+                  ]
                 }
               }
             }
           },
           "401": {
-            "description": "未登入（UNAUTHORIZED）",
+            "description": "`UNAUTHORIZED`",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GenericError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
           },
           "404": {
-            "description": "訂單不存在",
+            "description": "`ORDER_NOT_FOUND`",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GenericError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
           },
           "409": {
-            "description": "訂單尚未進行結帳（ORDER_NOT_PAYABLE）",
+            "description": "`ORDER_NOT_PAYABLE` —— 此訂單尚未進行結帳",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/GenericError"
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "`INTERNAL_SERVER_ERROR` —— 綠界查詢失敗",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -977,15 +1459,37 @@
         "tags": [
           "ECPay"
         ],
-        "summary": "綠界 ReturnURL（server-to-server，本地開發打不到；僅驗 CheckMacValue，不寫 DB）",
+        "summary": "綠界 ReturnURL（server-to-server）",
+        "description": "綠界背景通知。僅驗證 CheckMacValue 後回純文字，**不寫 DB**。本地開發時綠界打不到 localhost，屬預期行為。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/EcpayCallbackForm"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
-            "description": "純文字回應（1|OK 或 0|CheckMacValueError）",
+            "description": "CheckMacValue 驗證通過",
             "content": {
               "text/plain": {
                 "schema": {
                   "type": "string",
                   "example": "1|OK"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "CheckMacValue 驗證失敗",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string",
+                  "example": "0|CheckMacValueError"
                 }
               }
             }
@@ -998,10 +1502,30 @@
         "tags": [
           "ECPay"
         ],
-        "summary": "綠界 OrderResultURL（瀏覽器 form POST），只 302 redirect 回前端訂單頁，不寫 DB",
+        "summary": "綠界 OrderResultURL（瀏覽器 form POST）",
+        "description": "只做 302 轉址回前端訂單頁，**不寫 DB**。付款狀態由訂單頁輪詢 check-payment 取得。",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/EcpayCallbackForm"
+              }
+            }
+          }
+        },
         "responses": {
           "302": {
-            "description": "轉址回前端訂單頁"
+            "description": "轉址回前端；查無對應訂單時轉回前端首頁",
+            "headers": {
+              "Location": {
+                "description": "前端訂單頁網址",
+                "schema": {
+                  "type": "string",
+                  "example": "http://localhost:5173/orders/1?payment=pending"
+                }
+              }
+            }
           }
         }
       }

@@ -28,10 +28,47 @@ pnpm dev        # http://localhost:5173
 
 資料庫於後端啟動時自動建表與 seed（SQLite 檔案在 `backend/data/`，不入版控）。
 
+## API 文件
+
+後端啟動後開 **http://localhost:3001/api-docs**（Swagger UI），原始文件在 http://localhost:3001/openapi.json。
+
+文件由 `backend/src/openapi/` 的 zod schema 產生，同一份 schema 也負責 request 驗證。
+
+## Postman
+
+`backend/postman/` 內有由 `openapi.json` 產生的 collection 與一份 environment。
+
+```bash
+cd backend
+pnpm openapi:generate   # zod schema → openapi.json
+pnpm postman:generate   # openapi.json → postman/collection.json
+```
+
+**只匯入 `collection.json` 就能直接跑**：`baseUrl` 與 seed 帳密（`user@example.com`／`admin@example.com`，密碼都是 `12345678`）已經寫在 collection 自己的 Variables 分頁裡。
+
+`environment.json` 是選用的，用途是覆寫上述預設值（例如換 `baseUrl` 指向別台機器、或換帳號測試）；匯入後記得在右上角選取「花漾商店 - 本機」。
+
+依序執行即可，變數會自動串起來：
+
+| 請求 | 自動寫入的變數 |
+| --- | --- |
+| 登入（會員） | `token` |
+| 登入（管理者） | `adminToken` |
+| 建立訂單 | `orderId` |
+| 建立優惠券 | `couponId` |
+
+這四個執行期變數只存在 collection 這一層，environment **刻意不定義**它們——Postman 的 environment 優先序較高，若在那裡放空值會蓋掉自動寫入的結果。
+
+**契約異動請改 zod schema 後重新產生，不要手改 `openapi.json` 與 `collection.json`。**
+
 ## 測試帳號與資料（seed）
 
 - 會員：`user@example.com` / `12345678`
-- 優惠券：`WELCOME10`（9 折、折抵上限 300、低消 1000）
+- 管理者：`admin@example.com` / `12345678`（優惠券管理端點需要）
+- 優惠券：
+  - `WELCOME10`（9 折、折抵上限 300、低消 1000、不限次數）
+  - `LIMITED1`（同上，但**只能用一次**，用來示範額度用罄）
+  - `DISABLED10`（已停用）
 - 綠界 staging 測試卡：`4311-9522-2222-2222`，有效期限任意未來日期，CVC 任意，3D 驗證碼 `1234`
 
 ## 付款方式

@@ -39,7 +39,8 @@ async function refreshPreview() {
         amounts.value = null
       }
     } else {
-      couponError.value = err instanceof ApiError ? err.message : '金額試算失敗，請稍後再試'
+      couponError.value =
+        err instanceof ApiError ? err.message : '金額試算失敗，請稍後再試'
     }
   } finally {
     loading.value = false
@@ -55,7 +56,8 @@ async function applyCoupon() {
     amounts.value = await previewCoupon({ items: cart.itemsPayload, code })
     cart.setCouponCode(code)
   } catch (err) {
-    couponError.value = err instanceof ApiError ? err.message : '套用優惠券失敗，請稍後再試'
+    couponError.value =
+      err instanceof ApiError ? err.message : '套用優惠券失敗，請稍後再試'
     if (cart.couponCode) cart.setCouponCode('')
     try {
       amounts.value = await previewCoupon({ items: cart.itemsPayload })
@@ -184,7 +186,11 @@ onMounted(refreshPreview)
               套用
             </button>
           </div>
-          <p v-if="couponError" data-testid="coupon-error" class="mt-2 text-sm text-red-600">
+          <p
+            v-if="couponError"
+            data-testid="coupon-error"
+            class="mt-2 text-sm text-red-600"
+          >
             {{ couponError }}
           </p>
           <p
@@ -206,26 +212,38 @@ onMounted(refreshPreview)
 
         <div class="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
           <h2 class="mb-3 font-semibold">金額明細</h2>
-          <div v-if="amounts" class="space-y-2 text-sm" :class="{ 'opacity-60': loading }">
+          <div
+            v-if="amounts"
+            class="space-y-2 text-sm"
+            :class="{ 'opacity-60': loading }"
+          >
             <div class="flex items-center justify-between">
               <span class="text-gray-500">小計</span>
               <span class="flex items-baseline gap-1">
                 <span class="text-gray-400">NT$</span>
-                <span data-testid="subtotal" class="font-medium">{{ amounts.subtotal }}</span>
+                <span data-testid="subtotal" class="font-medium">{{
+                  amounts.subtotal
+                }}</span>
               </span>
             </div>
             <div class="flex items-center justify-between">
               <span class="text-gray-500">折扣</span>
               <span class="flex items-baseline gap-1 text-green-600">
                 <span>−NT$</span>
-                <span data-testid="discount" class="font-medium">{{ amounts.discount }}</span>
+                <span data-testid="discount" class="font-medium">{{
+                  amounts.discount
+                }}</span>
               </span>
             </div>
-            <div class="flex items-center justify-between border-t border-gray-100 pt-2 text-base">
+            <div
+              class="flex items-center justify-between border-t border-gray-100 pt-2 text-base"
+            >
               <span class="font-semibold">總計</span>
               <span class="flex items-baseline gap-1 text-rose-600">
                 <span>NT$</span>
-                <span data-testid="total" class="text-lg font-bold">{{ amounts.total }}</span>
+                <span data-testid="total" class="text-lg font-bold">{{
+                  amounts.total
+                }}</span>
               </span>
             </div>
           </div>

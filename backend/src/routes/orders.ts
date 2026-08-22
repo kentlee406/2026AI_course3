@@ -2,6 +2,14 @@ import { Router } from 'express';
 import { db } from '../db/index.js';
 import { auth } from '../middleware/auth.js';
 import { AppError } from '../middleware/errorHandler.js';
+import { validateBody } from '../middleware/validate.js';
+import { CreateOrderRequestSchema } from '../openapi/schemas/order.js';
+import {
+  consumeCoupon,
+  findUsableCoupon,
+  toCouponRule,
+  type CouponRow,
+} from '../services/coupons.js';
 import {
   calculateOrderAmount,
   generateMerchantTradeNo,
@@ -19,15 +27,6 @@ interface ProductRow {
   name: string;
   price: number;
   stock: number;
-}
-
-interface CouponRow {
-  id: number;
-  code: string;
-  percent_off: number;
-  max_discount: number;
-  min_spend: number;
-  is_active: number;
 }
 
 interface OrderRow {
@@ -97,33 +96,16 @@ function getOwnOrder(orderId: string, userId: number): OrderRow {
 }
 
 // 建立訂單（transaction：扣庫存＋建訂單＋建 pending 通知）
-router.post('/', (req, res) => {
+router.post('/', validateBody(CreateOrderRequestSchema), (req, res) => {
   const userId = req.userId!;
-  const { items, couponCode } = (req.body ?? {}) as {
-    items?: Array<{ productId?: number; quantity?: number }>;
+  const { items, couponCode } = req.body as {
+    items: Array<{ productId: number; quantity: number }>;
     couponCode?: string;
   };
 
-  if (!Array.isArray(items) || items.length === 0) {
-    throw new AppError(400, 'VALIDATION_ERROR', 'items 不可為空');
-  }
-
-  for (const item of items) {
-    if (!item || typeof item.productId !== 'number' || typeof item.quantity !== 'number' || item.quantity <= 0) {
-      throw new AppError(400, 'VALIDATION_ERROR', 'items 格式不正確');
-    }
-  }
-
-  // 優惠券在 transaction 外先查（只查 is_active=1）
-  let coupon: CouponRow | null = null;
-  if (couponCode) {
-    coupon = (db.prepare('SELECT * FROM coupons WHERE code = ? AND is_active = 1').get(couponCode) ??
-      null) as CouponRow | null;
-
-    if (!coupon) {
-      throw new AppError(404, 'COUPON_NOT_FOUND', '優惠券不存在或已停用');
-    }
-  }
+  // 優惠券在 transaction 外先做快檢（不存在／停用／已用罄），
+  // 讓券的問題比庫存不足更早回報；權威的額度判定在 transaction 內的 consumeCoupon()。
+  const coupon: CouponRow | null = couponCode ? findUsableCoupon(couponCode) : null;
 
   const createOrder = db.transaction(() => {
     const pricingItems: PricingItem[] = [];
@@ -139,15 +121,15 @@ router.post('/', (req, res) => {
       if (!product) {
         throw new AppError(404, 'PRODUCT_NOT_FOUND', '商品不存在');
       }
-      if (product.stock < item.quantity!) {
+      if (product.stock < item.quantity) {
         throw new AppError(409, 'INSUFFICIENT_STOCK', `商品「${product.name}」庫存不足`);
       }
 
       updateStock.run(item.quantity, product.id);
-      pricingItems.push({ price: product.price, quantity: item.quantity! });
+      pricingItems.push({ price: product.price, quantity: item.quantity });
       resolvedItems.push({
         productId: product.id,
-        quantity: item.quantity!,
+        quantity: item.quantity,
         unitPrice: product.price,
       });
     }
@@ -155,10 +137,13 @@ router.post('/', (req, res) => {
     // 金額一律經過 calculateOrderAmount 純函式（與 preview 共用）
     const { subtotal, discount, total } = calculateOrderAmount(
       pricingItems,
-      coupon
-        ? { percentOff: coupon.percent_off, maxDiscount: coupon.max_discount, minSpend: coupon.min_spend }
-        : null
+      coupon ? toCouponRule(coupon) : null
     );
+
+    // 扣一次使用額度（條件式 UPDATE，額度被搶光時拋 409 並讓整筆 transaction rollback）
+    if (coupon) {
+      consumeCoupon(coupon.id);
+    }
 
     const orderResult = db
       .prepare(

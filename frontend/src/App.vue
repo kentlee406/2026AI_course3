@@ -1,12 +1,17 @@
 <script setup lang="ts">
 // 全站外框：頂部導覽列 + 路由出口
-import { useRouter } from 'vue-router'
+import { computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from './stores/auth'
 import { useCartStore } from './stores/cart'
 
 const router = useRouter()
+const route = useRoute()
 const auth = useAuthStore()
 const cart = useCartStore()
+const isAdminRoute = computed(() =>
+  route.matched.some((record) => record.meta.admin),
+)
 
 // 後端 Swagger UI（由 backend `pnpm openapi:generate` 產生 openapi.json 後掛載於 /api-docs）
 const apiDocsUrl = `${import.meta.env.VITE_API_BASE ?? 'http://localhost:3001'}/api-docs`
@@ -19,12 +24,24 @@ function handleLogout() {
 </script>
 
 <template>
-  <div class="flex min-h-screen flex-col">
-    <header class="sticky top-0 z-10 border-b border-gray-200 bg-white/90 backdrop-blur">
-      <nav class="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-        <RouterLink to="/" class="text-xl font-bold text-rose-600">花漾商店</RouterLink>
+  <RouterView v-if="isAdminRoute" />
+
+  <div v-else class="flex min-h-screen flex-col">
+    <header
+      class="sticky top-0 z-10 border-b border-gray-200 bg-white/90 backdrop-blur"
+    >
+      <nav
+        class="mx-auto flex max-w-5xl items-center justify-between px-4 py-3"
+      >
+        <RouterLink to="/" class="text-xl font-bold text-rose-600"
+          >花漾商店</RouterLink
+        >
         <div class="flex items-center gap-5 text-sm">
-          <RouterLink to="/" class="text-gray-600 transition hover:text-rose-600">商品</RouterLink>
+          <RouterLink
+            to="/"
+            class="text-gray-600 transition hover:text-rose-600"
+            >商品</RouterLink
+          >
           <RouterLink
             to="/cart"
             data-testid="nav-cart"
@@ -39,7 +56,15 @@ function handleLogout() {
             >
           </RouterLink>
           <template v-if="auth.isLoggedIn">
-            <span class="hidden text-gray-500 sm:inline">{{ auth.user?.name }}，您好</span>
+            <RouterLink
+              to="/admin"
+              class="hidden text-gray-600 transition hover:text-rose-600 sm:inline"
+            >
+              營運後台
+            </RouterLink>
+            <span class="hidden text-gray-500 sm:inline"
+              >{{ auth.user?.name }}，您好</span
+            >
             <button
               type="button"
               data-testid="logout-button"
@@ -64,7 +89,9 @@ function handleLogout() {
       <RouterView />
     </main>
 
-    <footer class="border-t border-gray-200 py-6 text-center text-xs text-gray-400">
+    <footer
+      class="border-t border-gray-200 py-6 text-center text-xs text-gray-400"
+    >
       花漾商店 — 測試教學課程範例 ·
       <a
         :href="apiDocsUrl"
