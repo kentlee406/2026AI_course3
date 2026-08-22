@@ -62,7 +62,7 @@ export interface PreviewResult {
   coupon?: CouponInfo
 }
 
-export type OrderStatus = 'pending' | 'paid' | string
+export type OrderStatus = 'pending' | 'paid' | (string & {})
 
 export interface OrderItem {
   productId: number
@@ -117,7 +117,7 @@ async function request<T>(path: string, opts: RequestInit = {}): Promise<T> {
   try {
     body = (await res.json()) as Envelope
   } catch {
-    body = null
+    // 回應非 JSON（部分錯誤回應可能沒有 body），保持 body 為 null
   }
 
   if (!res.ok || body?.error) {
@@ -132,7 +132,11 @@ async function request<T>(path: string, opts: RequestInit = {}): Promise<T> {
 // ---------- 型別化 API 函式 ----------
 
 /** 註冊：POST /api/auth/register */
-export function register(payload: { email: string; password: string; name: string }): Promise<AuthResult> {
+export function register(payload: {
+  email: string
+  password: string
+  name: string
+}): Promise<AuthResult> {
   return request<AuthResult>('/api/auth/register', {
     method: 'POST',
     body: JSON.stringify(payload),
@@ -153,7 +157,10 @@ export function fetchProducts(): Promise<Product[]> {
 }
 
 /** 優惠券試算：POST /api/coupons/preview（無券時也可呼叫取得 subtotal） */
-export function previewCoupon(payload: { items: CartItemPayload[]; code?: string }): Promise<PreviewResult> {
+export function previewCoupon(payload: {
+  items: CartItemPayload[]
+  code?: string
+}): Promise<PreviewResult> {
   return request<PreviewResult>('/api/coupons/preview', {
     method: 'POST',
     body: JSON.stringify(payload),
@@ -161,7 +168,10 @@ export function previewCoupon(payload: { items: CartItemPayload[]; code?: string
 }
 
 /** 建立訂單：POST /api/orders（需登入） */
-export function createOrder(payload: { items: CartItemPayload[]; couponCode?: string }): Promise<Order> {
+export function createOrder(payload: {
+  items: CartItemPayload[]
+  couponCode?: string
+}): Promise<Order> {
   return request<Order>('/api/orders', {
     method: 'POST',
     body: JSON.stringify(payload),

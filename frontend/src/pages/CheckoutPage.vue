@@ -21,7 +21,7 @@ const submitting = ref(false)
 onMounted(async () => {
   // 空購物車直接回購物車頁
   if (cart.items.length === 0) {
-    router.replace('/cart')
+    void router.replace('/cart')
     return
   }
   try {

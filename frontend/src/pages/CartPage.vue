@@ -83,14 +83,14 @@ function onQuantityInput(productId: number, event: Event) {
 
 /** 前往結帳（未登入時由 router guard 導向登入頁） */
 function goCheckout() {
-  router.push('/checkout')
+  void router.push('/checkout')
 }
 
 // 品項變動（數量調整、移除）時重新試算
 watch(
   () => JSON.stringify(cart.itemsPayload),
   () => {
-    refreshPreview()
+    void refreshPreview()
   },
 )
 
@@ -101,9 +101,15 @@ onMounted(refreshPreview)
   <div>
     <h1 class="mb-6 text-2xl font-bold">購物車</h1>
 
-    <div v-if="cart.items.length === 0" class="rounded-2xl border border-dashed border-gray-300 bg-white p-10 text-center">
+    <div
+      v-if="cart.items.length === 0"
+      class="rounded-2xl border border-dashed border-gray-300 bg-white p-10 text-center"
+    >
       <p class="text-gray-500">購物車是空的，快去逛逛吧！</p>
-      <RouterLink to="/" class="mt-4 inline-block rounded-lg bg-rose-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-rose-700">
+      <RouterLink
+        to="/"
+        class="mt-4 inline-block rounded-lg bg-rose-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-rose-700"
+      >
         前往商品列表
       </RouterLink>
     </div>
@@ -167,7 +173,7 @@ onMounted(refreshPreview)
               data-testid="coupon-input"
               type="text"
               placeholder="輸入優惠券代碼"
-              class="w-full flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none transition focus:border-rose-500 focus:ring-2 focus:ring-rose-100"
+              class="w-full flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm transition outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-100"
             />
             <button
               type="button"
@@ -181,9 +187,18 @@ onMounted(refreshPreview)
           <p v-if="couponError" data-testid="coupon-error" class="mt-2 text-sm text-red-600">
             {{ couponError }}
           </p>
-          <p v-else-if="cart.couponCode" data-testid="coupon-applied" class="mt-2 flex items-center gap-2 text-sm text-green-600">
+          <p
+            v-else-if="cart.couponCode"
+            data-testid="coupon-applied"
+            class="mt-2 flex items-center gap-2 text-sm text-green-600"
+          >
             已套用優惠券：{{ cart.couponCode }}
-            <button type="button" data-testid="remove-coupon" class="text-xs text-gray-400 underline hover:text-red-600" @click="removeCoupon">
+            <button
+              type="button"
+              data-testid="remove-coupon"
+              class="text-xs text-gray-400 underline hover:text-red-600"
+              @click="removeCoupon"
+            >
               取消
             </button>
           </p>

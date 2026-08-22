@@ -94,12 +94,15 @@ onUnmounted(stopPolling)
           <span
             data-testid="order-status"
             class="rounded-full px-3 py-1 text-sm font-medium"
-            :class="order.status === 'paid'
-              ? 'bg-green-100 text-green-700'
-              : order.status === 'pending'
-                ? 'bg-amber-100 text-amber-700'
-                : 'bg-gray-100 text-gray-600'"
-          >{{ statusLabel }}</span>
+            :class="
+              order.status === 'paid'
+                ? 'bg-green-100 text-green-700'
+                : order.status === 'pending'
+                  ? 'bg-amber-100 text-amber-700'
+                  : 'bg-gray-100 text-gray-600'
+            "
+            >{{ statusLabel }}</span
+          >
         </div>
         <p v-if="order.status === 'pending'" class="mt-3 text-xs text-gray-400">
           正在確認付款結果，完成付款後狀態會自動更新…

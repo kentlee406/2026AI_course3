@@ -1,4 +1,4 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 /* 全域基礎樣式 */
 body {
@@ -6,6 +6,6 @@ body {
 }
 
 /* 數字輸入框在各瀏覽器的外觀保持一致 */
-input[type="number"] {
+input[type='number'] {
   appearance: textfield;
 }

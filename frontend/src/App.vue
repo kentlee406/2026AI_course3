@@ -8,10 +8,13 @@ const router = useRouter()
 const auth = useAuthStore()
 const cart = useCartStore()
 
+// 後端 Swagger UI（由 backend `pnpm openapi:generate` 產生 openapi.json 後掛載於 /api-docs）
+const apiDocsUrl = `${import.meta.env.VITE_API_BASE ?? 'http://localhost:3001'}/api-docs`
+
 /** 登出後回到商品列表 */
 function handleLogout() {
   auth.logout()
-  router.push('/')
+  void router.push('/')
 }
 </script>
 
@@ -32,7 +35,8 @@ function handleLogout() {
               v-if="cart.count > 0"
               data-testid="cart-count"
               class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1.5 text-xs font-semibold text-white"
-            >{{ cart.count }}</span>
+              >{{ cart.count }}</span
+            >
           </RouterLink>
           <template v-if="auth.isLoggedIn">
             <span class="hidden text-gray-500 sm:inline">{{ auth.user?.name }}，您好</span>
@@ -61,7 +65,14 @@ function handleLogout() {
     </main>
 
     <footer class="border-t border-gray-200 py-6 text-center text-xs text-gray-400">
-      花漾商店 — 測試教學課程範例
+      花漾商店 — 測試教學課程範例 ·
+      <a
+        :href="apiDocsUrl"
+        target="_blank"
+        rel="noopener"
+        class="underline transition hover:text-rose-600"
+        >API 文件</a
+      >
     </footer>
   </div>
 </template>

@@ -1,0 +1,749 @@
+{
+  "info": {
+    "_postman_id": "a1b2c3d4-0000-4000-8000-000000000001",
+    "name": "Flower Shop API",
+    "description": "前後端分離電商測試教學範例的後端 API 測試集合。對齊專案根目錄 AGENTS.md 的 API 契約與商業規則。\n\n執行方式：先啟動 backend（pnpm dev，http://localhost:3001），再搭配 ecommerce.postman_environment.json 環境用 Collection Runner（或 Newman CLI）依序執行整個集合。\n\n執行順序很重要：Auth -> Products -> Coupons -> Orders，後面的請求依賴前面請求寫入環境變數的 token / productId / orderId 等。",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health Check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('狀態碼 200', () => pm.response.to.have.status(200));",
+                  "pm.test('status 為 ok', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.data.status).to.eql('ok');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/health",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "health"
+              ]
+            },
+            "description": "CI wait-on 用的健康檢查端點，不需登入。"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register Admin (idempotent)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('註冊成功(201)或帳號已存在(409)', () => {",
+                  "  pm.expect([201, 409]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 201) {",
+                  "  pm.test('回傳 token 與 user', () => {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.data.token).to.be.a(\"string\");",
+                  "    pm.expect(body.data.user.email).to.eql(pm.environment.get(\"adminEmail\"));",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "此專案 seed 資料沒有 admin 帳號，第一次執行會建立 {{adminEmail}}；第二次以後 Email 已存在會回 409 EMAIL_TAKEN，兩種狀態都視為通過，實際登入交給下一個「Login Admin」請求。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\",\n  \"name\": \"管理員\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login Admin",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('狀態碼 200', () => pm.response.to.have.status(200));",
+                  "pm.test('回傳 token 並寫入環境變數', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.data.token).to.be.a(\"string\");",
+                  "  pm.environment.set(\"token\", body.data.token);",
+                  "  pm.environment.set(\"userId\", body.data.user.id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "取得本次 Runner 執行要用的 JWT，寫入環境變數 token / userId。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Login - Wrong Password (negative)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('狀態碼 401', () => pm.response.to.have.status(401));",
+                  "pm.test('錯誤代碼為 INVALID_CREDENTIALS', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.error.code).to.eql(\"INVALID_CREDENTIALS\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "反例測試：密碼錯誤應回 401 INVALID_CREDENTIALS，不應洩漏帳號是否存在。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"wrong-password\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Products",
+      "item": [
+        {
+          "name": "List Products",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('狀態碼 200', () => pm.response.to.have.status(200));",
+                  "pm.test('商品列表不為空並寫入環境變數', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.data).to.be.an(\"array\").that.is.not.empty;",
+                  "",
+                  "  const inStock = body.data.filter((p) => p.stock >= 5);",
+                  "  pm.expect(inStock, \"至少要有一個庫存 >= 5 的商品\").to.not.be.empty;",
+                  "",
+                  "  const any = inStock[0];",
+                  "  pm.environment.set(\"anyProductId\", any.id);",
+                  "  pm.environment.set(\"anyProductPrice\", any.price);",
+                  "",
+                  "  const cheapest = body.data.reduce((a, b) => (b.price < a.price ? b : a));",
+                  "  pm.environment.set(\"cheapestProductId\", cheapest.id);",
+                  "  pm.environment.set(\"cheapestProductPrice\", cheapest.price);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/products",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "products"
+              ]
+            },
+            "description": "不需登入。從回應中挑選庫存充足的商品寫入 anyProductId/anyProductPrice，並挑選最低單價商品寫入 cheapestProductId/cheapestProductPrice，供後續優惠券/訂單測試使用。"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Coupons",
+      "item": [
+        {
+          "name": "Preview - No Coupon",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('狀態碼 200', () => pm.response.to.have.status(200));",
+                  "pm.test('沒有折扣', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.data.discount).to.eql(0);",
+                  "  pm.expect(body.data.total).to.eql(body.data.subtotal);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/coupons/preview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "coupons",
+                "preview"
+              ]
+            },
+            "description": "subtotal/total 應相等，discount 應為 0。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [{ \"productId\": {{anyProductId}}, \"quantity\": 2 }]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Preview - Valid Coupon WELCOME10",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('狀態碼 200', () => pm.response.to.have.status(200));",
+                  "pm.test('折扣計算正確（先算百分比、無條件捨去、再套上限）', () => {",
+                  "  const body = pm.response.json();",
+                  "  const { subtotal, discount, total, coupon } = body.data;",
+                  "  const expected = Math.min(Math.floor((subtotal * 10) / 100), 300);",
+                  "  pm.expect(discount).to.eql(expected);",
+                  "  pm.expect(total).to.eql(subtotal - discount);",
+                  "  pm.expect(coupon.code).to.eql(\"WELCOME10\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/coupons/preview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "coupons",
+                "preview"
+              ]
+            },
+            "description": "購買數量固定為 2 件，確保 subtotal >= 1000 低消門檻（最低單價商品 x2 仍高於 1000）。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [{ \"productId\": {{anyProductId}}, \"quantity\": 2 }],\n  \"code\": \"WELCOME10\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Preview - Unknown Coupon Code (negative)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('狀態碼 404', () => pm.response.to.have.status(404));",
+                  "pm.test('錯誤代碼為 COUPON_NOT_FOUND', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.error.code).to.eql(\"COUPON_NOT_FOUND\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/coupons/preview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "coupons",
+                "preview"
+              ]
+            },
+            "description": "反例測試：查無此券應回 404 COUPON_NOT_FOUND。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [{ \"productId\": {{anyProductId}}, \"quantity\": 1 }],\n  \"code\": \"NOT_EXIST_CODE\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Preview - Below Min Spend (negative)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('狀態碼 400', () => pm.response.to.have.status(400));",
+                  "pm.test('錯誤代碼為 COUPON_MIN_SPEND_NOT_MET', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.error.code).to.eql(\"COUPON_MIN_SPEND_NOT_MET\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/coupons/preview",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "coupons",
+                "preview"
+              ]
+            },
+            "description": "用最低單價商品 x1（必定 < 1000 低消門檻）測試 COUPON_MIN_SPEND_NOT_MET。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [{ \"productId\": {{cheapestProductId}}, \"quantity\": 1 }],\n  \"code\": \"WELCOME10\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "Orders",
+      "item": [
+        {
+          "name": "Create Order (with coupon)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('狀態碼 201', () => pm.response.to.have.status(201));",
+                  "pm.test('訂單狀態為 pending 並寫入 orderId', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.data.status).to.eql(\"pending\");",
+                  "  pm.expect(body.data.total).to.eql(body.data.subtotal - body.data.discount);",
+                  "  pm.environment.set(\"orderId\", body.data.id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ]
+            },
+            "description": "需登入。成功會扣庫存、寫入 pending 通知，並把 orderId 存入環境變數。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [{ \"productId\": {{anyProductId}}, \"quantity\": 2 }],\n  \"couponCode\": \"WELCOME10\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create Order - Insufficient Stock (negative)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('狀態碼 409', () => pm.response.to.have.status(409));",
+                  "pm.test('錯誤代碼為 INSUFFICIENT_STOCK', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.error.code).to.eql(\"INSUFFICIENT_STOCK\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ]
+            },
+            "description": "反例測試：數量遠超庫存應回 409 INSUFFICIENT_STOCK，且不應扣到庫存。",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [{ \"productId\": {{anyProductId}}, \"quantity\": 999999 }]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Order",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('狀態碼 200', () => pm.response.to.have.status(200));",
+                  "pm.test('訂單 id 相符且含 items', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(String(body.data.id)).to.eql(String(pm.environment.get(\"orderId\")));",
+                  "  pm.expect(body.data.items).to.be.an(\"array\").that.is.not.empty;",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/{{orderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                "{{orderId}}"
+              ]
+            },
+            "description": "需登入且僅能查自己的訂單。",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Order - Unauthorized (negative)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('狀態碼 401', () => pm.response.to.have.status(401));",
+                  "pm.test('錯誤代碼為 UNAUTHORIZED', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.error.code).to.eql(\"UNAUTHORIZED\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/{{orderId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                "{{orderId}}"
+              ]
+            },
+            "description": "反例測試：未帶 JWT 應回 401 UNAUTHORIZED。",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
+          "name": "Checkout (ECPay form)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('狀態碼 200', () => pm.response.to.have.status(200));",
+                  "pm.test('回傳綠界自動送出表單', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect(body.data.html).to.include(\"ecpay-form\");",
+                  "  pm.expect(body.data.html).to.include(\"AioCheckOut\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/{{orderId}}/checkout",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                "{{orderId}}",
+                "checkout"
+              ]
+            },
+            "description": "需登入。回傳的 html 是會自動送出的綠界付款表單（付款方式全開 ChoosePayment=ALL），Postman Runner 不會真的完成付款，僅驗證表單有正確產生。",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Check Payment Status",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('狀態碼 200', () => pm.response.to.have.status(200));",
+                  "pm.test('訂單狀態為 pending 或 paid', () => {",
+                  "  const body = pm.response.json();",
+                  "  pm.expect([\"pending\", \"paid\"]).to.include(body.data.status);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/{{orderId}}/check-payment",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                "{{orderId}}",
+                "check-payment"
+              ]
+            },
+            "description": "需登入。會實際呼叫綠界 staging 的 QueryTradeInfo。Runner 未完成刷卡，預期回傳 pending（若有另外在瀏覽器完成付款測試，這裡會回 paid）。",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
